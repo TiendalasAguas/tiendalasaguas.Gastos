@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0e6b64">
+    <title>Gastos · Tienda Las Aguas</title>
+    <style>
+        :root {
+            --fondo: #eef2f1;
+            --tinta: #13201f;
+            --suave: #5b6b69;
+            --linea: #d5dedc;
+            --acento: #0e6b64;
+            --acento-osc: #0a4f4a;
+            --acento-claro: #dff0ee;
+            --blanco: #ffffff;
+            --aviso-fondo: #fef3c7;
+            --aviso-texto: #92400e;
+            --peligro: #9f1d1d;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--fondo); color: var(--tinta); margin: 0; padding: 18px 16px calc(96px + env(safe-area-inset-bottom)); }
+        .contenedor { max-width: 520px; margin: 0 auto; }
+        button { font: inherit; cursor: pointer; }
+        button:focus-visible, input:focus-visible { outline: 3px solid var(--acento); outline-offset: 2px; }
+        .dinero { font-variant-numeric: tabular-nums; }
+
+        /* Encabezado alineado a la izquierda */
+        .encabezado { margin-bottom: 14px; }
+        .encabezado h1 { margin: 0; font-size: 1.6rem; font-weight: 800; letter-spacing: -0.4px; }
+        .encabezado p { margin: 2px 0 0; color: var(--suave); font-size: 0.95rem; }
+        .estado { font-size: 0.82rem; color: var(--acento); font-weight: 600; margin: 8px 0 14px; min-height: 1.2em; }
+        .estado.error { color: var(--peligro); }
+        .aviso { background: var(--aviso-fondo); color: var(--aviso-texto); border-radius: 10px; padding: 10px 12px; font-size: 0.88rem; margin-bottom: 12px; }
+
+        /* Bloques */
+        .bloque { background: var(--blanco); border: 1px solid var(--linea); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+        .bloque h2 { margin: 0 0 4px; font-size: 1.05rem; }
+        .vacio { color: var(--suave); text-align: center; padding: 14px 6px; font-size: 0.95rem; }
+
+        /* Campos y botones */
+        label { display: block; font-size: 0.85rem; color: var(--suave); margin-top: 12px; }
+        input { width: 100%; padding: 13px 14px; margin-top: 5px; border-radius: 10px; border: 1.5px solid var(--linea); background: #f8fbfa; color: var(--tinta); font-size: 1rem; }
+        input:focus { border-color: var(--acento); background: var(--blanco); outline: none; }
+        .btn { display: block; width: 100%; padding: 13px; margin-top: 14px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; }
+        .btn-guardar { background: var(--acento); color: #fff; padding: 15px; font-size: 1.08rem; }
+        .btn-guardar:active { background: var(--acento-osc); }
+        .btn:disabled { background: #9aa9a7; color: #fff; }
+        .btn-suave { background: var(--acento-claro); color: var(--acento-osc); }
+        .btn-borde { background: var(--blanco); color: var(--peligro); border: 1.5px solid #e4b9b9; }
+
+        /* Resumen de totales */
+        .totales { display: grid; grid-template-columns: 1.2fr 1fr 1fr; background: var(--blanco); border: 1px solid var(--linea); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+        .total-celda { padding: 12px 10px; border-left: 1px solid var(--linea); min-width: 0; }
+        .total-celda:first-child { border-left: none; background: var(--acento); color: #fff; }
+        .total-celda span { display: block; font-size: 0.78rem; opacity: 0.85; }
+        .total-celda b { display: block; font-size: 1.05rem; margin-top: 4px; overflow-wrap: anywhere; }
+        .total-celda:first-child b { font-size: 1.25rem; }
+
+        /* Sugerencias de proveedores */
+        .sugerencias { background: var(--blanco); border: 1.5px solid var(--linea); border-radius: 10px; margin-top: 6px; max-height: 220px; overflow-y: auto; }
+        .sug-item { padding: 12px; border-bottom: 1px solid #eef2f1; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+        .sug-item:last-child { border-bottom: none; }
+        .sug-item:active { background: var(--acento-claro); }
+        .sug-item small { color: var(--suave); }
+        .sug-nuevo { padding: 12px; font-size: 0.9rem; color: var(--suave); background: #f8fbfa; }
+
+        /* Un gasto */
+        .gasto { padding: 12px 0; border-bottom: 1px solid #e6ecea; }
+        .gasto:last-child { border-bottom: none; }
+        .gasto-fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+        .gasto-info b { display: block; }
+        .gasto-info small { display: block; color: var(--suave); margin-top: 2px; font-size: 0.85rem; overflow-wrap: anywhere; }
+        .gasto-valor { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .gasto-botones { display: flex; gap: 8px; margin-top: 8px; }
+        .gasto-botones button { flex: 1; margin: 0; padding: 8px; font-size: 0.85rem; border-radius: 8px; border: none; font-weight: 700; }
+        .gasto-botones .btn-borde { border: 1.5px solid #e4b9b9; }
+
+        /* Por día */
+        .segmento { display: flex; gap: 4px; background: #dbe5e3; padding: 4px; border-radius: 12px; margin-bottom: 14px; }
+        .segmento button { flex: 1; border: none; background: transparent; padding: 10px; border-radius: 9px; font-weight: 700; color: var(--suave); }
+        .segmento button.activo { background: var(--blanco); color: var(--acento-osc); box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+        .periodo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+        .periodo button { width: 46px; height: 46px; border-radius: 12px; border: 1.5px solid var(--linea); background: var(--blanco); font-size: 1.2rem; color: var(--acento-osc); flex: none; }
+        .periodo button:disabled { opacity: 0.35; }
+        .periodo-titulo { text-align: center; flex: 1; }
+        .periodo-titulo b { display: block; font-size: 1.1rem; }
+        .periodo-titulo small { color: var(--suave); }
+        .total-periodo { display: flex; justify-content: space-between; align-items: baseline; background: var(--acento-claro); border-radius: 12px; padding: 13px 14px; margin: 10px 0 14px; color: var(--acento-osc); }
+        .total-periodo b { font-size: 1.3rem; }
+
+        .dia { background: var(--blanco); border: 1px solid var(--linea); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+        .dia.hoy { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+        .dia.futuro { opacity: 0.5; }
+        .dia-cab { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: none; background: transparent; text-align: left; color: var(--tinta); }
+        .dia-cab:disabled { cursor: default; }
+        .dia-num { width: 44px; text-align: center; font-size: 1.4rem; font-weight: 800; line-height: 1; flex: none; }
+        .dia-num small { display: block; font-size: 0.72rem; font-weight: 600; color: var(--suave); margin-top: 3px; }
+        .dia-nombre { flex: 1; font-weight: 700; }
+        .dia-nombre small { display: block; font-weight: 400; color: var(--suave); font-size: 0.85rem; }
+        .dia-total { font-weight: 800; font-variant-numeric: tabular-nums; }
+        .dia-total.nada { color: #9aa9a7; font-weight: 400; }
+        .dia-detalle { border-top: 1px solid #e6ecea; padding: 4px 14px 12px; background: #fbfdfc; }
+        .dia-suma { display: flex; justify-content: space-between; padding-top: 10px; font-weight: 800; border-top: 2px solid var(--linea); margin-top: 4px; }
+
+        /* Proveedores */
+        .prov-item { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px; background: var(--blanco); border: 1px solid var(--linea); border-radius: 12px; margin-bottom: 8px; text-align: left; color: var(--tinta); }
+        .prov-item small { display: block; color: var(--suave); font-weight: 400; margin-top: 2px; }
+        .prov-item b { overflow-wrap: anywhere; }
+        .prov-total { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        .carpeta-resumen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+        .carpeta-resumen div { background: #f3f7f6; border-radius: 10px; padding: 10px 8px; font-size: 0.78rem; color: var(--suave); }
+        .carpeta-resumen b { display: block; color: var(--tinta); font-size: 0.98rem; margin-top: 3px; overflow-wrap: anywhere; }
+        .carpeta-titulo { font-size: 1.3rem; font-weight: 800; margin: 12px 0 0; overflow-wrap: anywhere; }
+
+        /* PIN */
+        .pantalla-pin { max-width: 340px; margin: 70px auto 0; }
+        .pantalla-pin h1 { font-size: 1.6rem; margin: 0; }
+        .pantalla-pin p { color: var(--suave); margin: 2px 0 18px; }
+        .input-pin { text-align: center; font-size: 1.8rem; letter-spacing: 0.5rem; font-weight: 800; }
+        .msg-error { color: var(--peligro); font-weight: 600; min-height: 24px; margin-top: 10px; font-size: 0.9rem; }
+
+        /* Menú de abajo */
+        .menu { position: fixed; left: 0; right: 0; bottom: 0; background: var(--blanco); border-top: 1px solid var(--linea); display: flex; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); z-index: 30; }
+        .menu button { flex: 1; border: none; background: transparent; padding: 8px 4px; color: var(--suave); font-weight: 600; font-size: 0.82rem; border-radius: 10px; position: relative; }
+        .menu button span { display: block; font-size: 1.35rem; line-height: 1.2; }
+        .menu button.activo { color: var(--acento); }
+        .menu button.activo::before { content: ""; position: absolute; top: -7px; left: 22%; right: 22%; height: 3px; background: var(--acento); border-radius: 0 0 3px 3px; }
+
+        /* Mensaje corto al guardar */
+        #aviso-guardado { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(86px + env(safe-area-inset-bottom)); background: var(--tinta); color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 0.92rem; max-width: 92%; text-align: center; z-index: 40; display: none; }
+
+        @media (prefers-reduced-motion: no-preference) {
+            .dia-detalle { animation: abrir 0.15s ease-out; }
+            @keyframes abrir { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+        }
+    </style>
+</head>
+<body>
+
+<!-- PANTALLA DE PIN -->
+<div id="pantallaPin" class="pantalla-pin">
+    <h1 id="tituloPin">Gastos</h1>
+    <p id="tiendaPin"></p>
+    <div class="bloque">
+        <strong>Ingresa tu PIN</strong>
+        <input type="password" id="pinInput" class="input-pin" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off" onkeydown="if(event.key==='Enter') entrar()">
+        <button class="btn btn-guardar" id="btnEntrar" onclick="entrar()">Entrar</button>
+        <div id="pinError" class="msg-error"></div>
+    </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="contenedor" style="display:none;">
+    <div class="encabezado">
+        <h1>Gastos a proveedores</h1>
+        <p id="nombreTienda"></p>
+    </div>
+    <div class="estado" id="estadoNube">Sincronizando...</div>
+    <div class="aviso" id="avisoOmitidos" style="display:none;"></div>
+
+    <!-- HOY -->
+    <section id="vistaHoy">
+        <div class="totales">
+            <div class="total-celda"><span>Hoy</span><b id="totHoy" class="dinero">$0</b></div>
+            <div class="total-celda"><span>Esta semana</span><b id="totSemana" class="dinero">$0</b></div>
+            <div class="total-celda"><span>Este mes</span><b id="totMes" class="dinero">$0</b></div>
+        </div>
+
+        <div class="bloque">
+            <h2>Anotar un gasto</h2>
+
+            <label for="proveedor">¿A quién le pagaste?</label>
+            <input type="text" id="proveedor" placeholder="Nombre del proveedor" autocomplete="off"
+                   oninput="mostrarSugerencias()" onfocus="mostrarSugerencias()" onblur="setTimeout(ocultarSugerencias, 200)">
+            <div id="sugerencias" class="sugerencias" style="display:none;"></div>
+
+            <label for="valor">¿Cuánto pagaste?</label>
+            <input type="number" id="valor" placeholder="Valor ($)" inputmode="numeric" min="1">
+
+            <label for="detalle">Detalle (opcional)</label>
+            <input type="text" id="detalle" placeholder="Qué compraste o pagaste" maxlength="200" autocomplete="off">
+
+            <label for="fechaGasto">Fecha del gasto</label>
+            <input type="date" id="fechaGasto">
+
+            <button class="btn btn-guardar" id="btnGuardar" onclick="guardarGasto()">Guardar</button>
+        </div>
+
+        <div class="bloque">
+            <h2>Gastos de hoy</h2>
+            <div id="listaHoy"></div>
+        </div>
+
+        <div class="bloque">
+            <h2>Copia de seguridad</h2>
+            <div id="textoCopia" style="color:var(--suave); font-size:0.92rem; margin-top:4px;"></div>
+            <button class="btn btn-suave" id="btnCopia" onclick="hacerCopia()">Hacer copia ahora</button>
+        </div>
+    </section>
+
+    <!-- POR DÍA -->
+    <section id="vistaDias" style="display:none;">
+        <div class="segmento">
+            <button id="modoSemana" class="activo" onclick="cambiarModo('semana')">Semana</button>
+            <button id="modoMes" onclick="cambiarModo('mes')">Mes</button>
+        </div>
+        <div class="periodo">
+            <button id="btnAnterior" onclick="moverPeriodo(-1)" aria-label="Periodo anterior">‹</button>
+            <div class="periodo-titulo"><b id="periodoTitulo"></b><small id="periodoSub"></small></div>
+            <button id="btnSiguiente" onclick="moverPeriodo(1)" aria-label="Periodo siguiente">›</button>
+        </div>
+        <div class="total-periodo"><span id="periodoEtiqueta">Total</span><b id="periodoTotal" class="dinero">$0</b></div>
+        <div id="listaDias"></div>
+    </section>
+
+    <!-- PROVEEDORES -->
+    <section id="vistaProv" style="display:none;">
+        <div id="listadoProv">
+            <div class="bloque">
+                <h2>Proveedores</h2>
+                <input type="text" id="buscadorProv" placeholder="Buscar proveedor" oninput="renderProveedores()" autocomplete="off">
+            </div>
+            <div id="listaProv"></div>
+        </div>
+        <div id="carpetaProv"></div>
+    </section>
+</div>
+
+<div id="aviso-guardado" role="status"></div>
+
+<nav class="menu" id="menu" style="display:none;">
+    <button id="tabHoy" class="activo" onclick="cambiarVista('hoy')"><span>📝</span>Hoy</button>
+    <button id="tabDias" onclick="cambiarVista('dias')"><span>📅</span>Por día</button>
+    <button id="tabProv" onclick="cambiarVista('prov')"><span>🗂️</span>Proveedores</button>
+</nav>
+
+<script>
+    // 👇 PEGA AQUÍ LA URL DE LA IMPLEMENTACIÓN (Apps Script) DE LOS GASTOS 👇
+    const URL_SCRIPT = "https://script.google.com/macros/s/AKfycbx8ZrNn8PGzZ9S-9OV61yk_g_pICLEOd7CQmHg5ijewChKzTFCJ3xFpKqjNs0yxIDcZ5g/exec";
+    const NOMBRE_TIENDA = "Tienda Las Aguas";
+
+    let PIN = "";
+    let gastos = [];
+    let ultimaCopia = "";
+    let ocupado = false;
+    let vistaActual = 'hoy';
+    let modoDias = 'semana';
+    let semanaLunes = '';
+    let mesRef = '';
+    let diasAbiertos = new Set();
+    let provAbierto = null;
+    let temporizadorAviso = null;
+
+    const DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const DIAS_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const MESES_CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+    const $ = id => document.getElementById(id);
+
+    /* ---------- Utilidades ---------- */
+    function formatearDinero(v) { return '$' + Number(v).toLocaleString('es-CO'); }
+
+    function escapeHtml(t) {
+        return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function isoDe(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+    function deISO(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+    function hoyISO() { return isoDe(new Date()); }
+    function sumarDias(iso, n) { const d = deISO(iso); d.setDate(d.getDate() + n); return isoDe(d); }
+    function lunesDe(iso) { const d = deISO(iso); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoDe(d); }
+    function mayuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+    function fechaLarga(iso) { const d = deISO(iso); return DIAS[d.getDay()] + ' ' + d.getDate() + ' de ' + MESES[d.getMonth()]; }
+    function fechaCorta(iso) { const d = deISO(iso); return d.getDate() + ' ' + MESES_CORTO[d.getMonth()] + ' ' + d.getFullYear(); }
+    function horaActual() { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+    function normalizarNombre(n) {
+        const limpio = String(n || '').trim().replace(/\s+/g, ' ');
+        // Si lo escribió todo en minúscula o todo en mayúscula, se arregla. Si mezcló, se respeta.
+        if (limpio === limpio.toLowerCase() || limpio === limpio.toUpperCase()) {
+            return limpio.toLowerCase().replace(/(^|[\s\-\/])(\S)/g, (m, a, b) => a + b.toUpperCase());
+        }
+        return limpio;
+    }
+    function claveProv(n) { return String(n).trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+    function totalEntre(desde, hasta) {
+        return gastos.reduce((s, g) => (g.fecha >= desde && g.fecha <= hasta) ? s + g.valor : s, 0);
+    }
+    function gastosDelDia(iso) {
+        return gastos.filter(g => g.fecha === iso).sort((a, b) => b.fila - a.fila);
+    }
+
+    function mostrarAviso(texto) {
+        const el = $('aviso-guardado');
+        el.textContent = texto;
+        el.style.display = 'block';
+        clearTimeout(temporizadorAviso);
+        temporizadorAviso = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    /* ---------- Comunicación con el servidor ---------- */
+    async function llamar(payload) {
+        const resp = await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify({ pin: PIN, ...payload }) });
+        return await resp.json();
+    }
+
+    const MENSAJES_ERROR = {
+        PROVEEDOR_INVALIDO: 'El nombre del proveedor no es válido.',
+        VALOR_INVALIDO: 'El valor no es válido.',
+        FECHA_INVALIDA: 'La fecha no es válida (no puede ser futura).',
+        DETALLE_LARGO: 'El detalle es muy largo (máximo 200 letras).',
+        FILA_INVALIDA: 'No se encontró ese gasto.',
+        YA_ANULADO: 'Ese gasto ya estaba anulado.',
+        GASTO_CAMBIO: 'Ese gasto cambió mientras tanto. Se actualizó la lista, intenta de nuevo.',
+        COPIA_FALLO: 'No se pudo hacer la copia. Falta autorizar el permiso de Drive (ver las instrucciones).',
+        ACCION_DESCONOCIDA: 'Acción no reconocida. ¿Hiciste la nueva implementación del Apps Script?',
+        SOLICITUD_INVALIDA: 'La solicitud no es válida.'
+    };
+
+    async function cargar() {
+        const estado = $('estadoNube');
+        estado.className = 'estado';
+        estado.textContent = 'Sincronizando...';
+        try {
+            const json = await llamar({ accion: 'listar' });
+            if (json && json.error === 'PIN_INCORRECTO') return 'pin';
+            if (json && json.error === 'BLOQUEADO') return 'bloqueado';
+            if (!json || !Array.isArray(json.gastos)) return 'error';
+
+            gastos = json.gastos;
+            ultimaCopia = json.ultimaCopia || '';
+            const av = $('avisoOmitidos');
+            if (json.omitidos > 0) {
+                av.textContent = '⚠️ ' + json.omitidos + ' fila(s) de la hoja tienen la fecha o el valor mal escrito y no se muestran. Revísalas en Google Sheets.';
+                av.style.display = 'block';
+            } else {
+                av.style.display = 'none';
+            }
+            renderTodo();
+            estado.textContent = '✅ Guardado en Google Drive';
+            return 'ok';
+        } catch (e) {
+            estado.className = 'estado error';
+            estado.textContent = '❌ Error de conexión. Revisa tu internet.';
+            return 'error';
+        }
+    }
+
+    function bloquear(b) {
+        ocupado = b;
+        ['btnGuardar', 'btnCopia'].forEach(id => { const x = $(id); if (x) x.disabled = b; });
+    }
+
+    // Envía una acción, y recarga los datos si salió bien
+    async function enviarAccion(payload, textoEstado) {
+        if (ocupado) return 'ocupado';
+        bloquear(true);
+        const estado = $('estadoNube');
+        estado.className = 'estado';
+        estado.textContent = textoEstado;
+        let resultado = 'ok', json = null;
+        try {
+            try { json = await llamar(payload); } catch (e) { throw e; }
+            if (json && (json.error === 'PIN_INCORRECTO' || json.error === 'BLOQUEADO')) {
+                volverAlPin();
+                resultado = 'pin';
+            } else if (json && json.error) {
+                alert(MENSAJES_ERROR[json.error] || 'No se pudo completar la acción.');
+                resultado = 'error';
+            }
+            if (resultado !== 'pin') await cargar();
+        } catch (e) {
+            alert('No se pudo completar. Revisa tu conexión a internet.');
+            resultado = 'error';
+            estado.className = 'estado error';
+            estado.textContent = '❌ Error de conexión. Revisa tu internet.';
+        } finally {
+            bloquear(false);
+        }
+        return { resultado, json };
+    }
+
+    /* ---------- PIN ---------- */
+    async function entrar() {
+        const pin = $('pinInput').value.trim();
+        const msg = $('pinError');
+        const btn = $('btnEntrar');
+
+        if (URL_SCRIPT.includes('PEGA_AQUI')) { msg.style.color = ''; msg.textContent = 'Falta pegar la URL del Apps Script en el archivo.'; return; }
+        if (!pin) { msg.textContent = 'Escribe el PIN.'; return; }
+
+        btn.disabled = true;
+        msg.style.color = '#0e6b64';
+        msg.textContent = 'Verificando...';
+        PIN = pin;
+
+        const r = await cargar();
+        btn.disabled = false;
+        msg.style.color = '';
+
+        if (r === 'ok') {
+            msg.textContent = '';
+            $('pinInput').value = '';
+            $('pantallaPin').style.display = 'none';
+            $('app').style.display = 'block';
+            $('menu').style.display = 'flex';
+        } else {
+            PIN = '';
+            if (r === 'pin') msg.textContent = '❌ PIN incorrecto.';
+            else if (r === 'bloqueado') msg.textContent = '⏳ Demasiados intentos fallidos. Prueba de nuevo en 15 minutos.';
+            else msg.textContent = '❌ Error de conexión. Revisa tu internet.';
+            $('pinInput').value = '';
+        }
+    }
+
+    function volverAlPin() {
+        PIN = '';
+        gastos = [];
+        provAbierto = null;
+        diasAbiertos = new Set();
+        $('app').style.display = 'none';
+        $('menu').style.display = 'none';
+        $('pantallaPin').style.display = 'block';
+        $('pinError').textContent = '';
+    }
+
+    /* ---------- Navegación ---------- */
+    function cambiarVista(v) {
+        vistaActual = v;
+        $('vistaHoy').style.display = v === 'hoy' ? 'block' : 'none';
+        $('vistaDias').style.display = v === 'dias' ? 'block' : 'none';
+        $('vistaProv').style.display = v === 'prov' ? 'block' : 'none';
+        $('tabHoy').classList.toggle('activo', v === 'hoy');
+        $('tabDias').classList.toggle('activo', v === 'dias');
+        $('tabProv').classList.toggle('activo', v === 'prov');
+        if (v === 'prov') provAbierto = null;
+        renderTodo();
+        window.scrollTo(0, 0);
+    }
+
+    function renderTodo() {
+        const hoy = hoyISO();
+        if (!semanaLunes) semanaLunes = lunesDe(hoy);
+        if (!mesRef) mesRef = hoy.slice(0, 7);
+        const f = $('fechaGasto');
+        f.max = hoy;
+        if (!f.value) f.value = hoy;
+        renderHoy();
+        renderDias();
+        renderProveedores();
+    }
+
+    /* ---------- HOY ---------- */
+    function htmlGasto(g, titulo) {
+        const cab = titulo === 'fecha' ? escapeHtml(fechaLarga(g.fecha)) : escapeHtml(g.proveedor);
+        const sub = titulo === 'fecha' ? '' : '';
+        const hora = g.hora ? ' · ' + escapeHtml(g.hora) : '';
+        return `
+            <div class="gasto">
+                <div class="gasto-fila">
+                    <div class="gasto-info">
+                        <b>${cab}</b>
+                        ${g.detalle ? `<small>${escapeHtml(g.detalle)}</small>` : ''}
+                        ${g.hora ? `<small>${escapeHtml(g.hora)}</small>` : ''}
+                    </div>
+                    <div class="gasto-valor">${formatearDinero(g.valor)}</div>
+                </div>
+                <div class="gasto-botones">
+                    <button class="btn-suave" onclick="corregirGasto(${g.fila})">✏️ Corregir</button>
+                    <button class="btn-borde" onclick="anularGasto(${g.fila})">🗑️ Anular</button>
+                </div>
+            </div>`;
+    }
+
+    function renderHoy() {
+        const hoy = hoyISO();
+        const lunes = lunesDe(hoy);
+        $('totHoy').textContent = formatearDinero(totalEntre(hoy, hoy));
+        $('totSemana').textContent = formatearDinero(totalEntre(lunes, sumarDias(lunes, 6)));
+        $('totMes').textContent = formatearDinero(totalEntre(hoy.slice(0, 7) + '-01', hoy.slice(0, 7) + '-31'));
+
+        const lista = gastosDelDia(hoy);
+        $('listaHoy').innerHTML = lista.length
+            ? lista.map(g => htmlGasto(g, 'proveedor')).join('') + `<div class="dia-suma"><span>Total de hoy</span><span class="dinero">${formatearDinero(totalEntre(hoy, hoy))}</span></div>`
+            : '<div class="vacio">Todavía no has anotado gastos hoy.</div>';
+
+        $('textoCopia').textContent = ultimaCopia
+            ? 'Última copia: ' + ultimaCopia + '. Se guarda en tu Google Drive.'
+            : 'Todavía no hay ninguna copia hecha.';
+    }
+
+    /* ---------- Sugerencias de proveedores ---------- */
+    function listaProveedores() {
+        const mapa = new Map();
+        gastos.slice().sort((a, b) => a.fila - b.fila).forEach(g => {
+            const k = claveProv(g.proveedor);
+            const e = mapa.get(k) || { nombre: g.proveedor, total: 0, pagos: [] };
+            e.nombre = g.proveedor;
+            e.total += g.valor;
+            e.pagos.push(g);
+            mapa.set(k, e);
+        });
+        return [...mapa.entries()].map(([k, v]) => ({ clave: k, ...v }));
+    }
+
+    function ocultarSugerencias() { $('sugerencias').style.display = 'none'; }
+
+    function mostrarSugerencias() {
+        const caja = $('sugerencias');
+        const texto = $('proveedor').value.trim().toLowerCase();
+        const provs = listaProveedores();
+        let nombres, html = '';
+
+        if (!texto) {
+            const vistos = [];
+            gastos.slice().sort((a, b) => b.fila - a.fila).forEach(g => {
+                if (vistos.length < 6 && !vistos.some(v => claveProv(v) === claveProv(g.proveedor))) vistos.push(g.proveedor);
+            });
+            nombres = vistos;
+        } else {
+            nombres = provs.map(p => p.nombre).filter(n => n.toLowerCase().includes(texto)).sort((a, b) => a.localeCompare(b, 'es')).slice(0, 6);
+        }
+
+        html += nombres.map(n => `
+            <div class="sug-item" data-nombre="${escapeHtml(n)}" onpointerdown="elegirSugerencia(this.dataset.nombre); event.preventDefault();">
+                <strong>${escapeHtml(n)}</strong>
+            </div>`).join('');
+
+        if (texto && !provs.some(p => p.clave === claveProv(texto))) {
+            html += '<div class="sug-nuevo">➕ Proveedor nuevo: se creará al guardar</div>';
+        }
+        if (!html) { caja.style.display = 'none'; return; }
+        caja.innerHTML = html;
+        caja.style.display = 'block';
+    }
+
+    function elegirSugerencia(nombre) {
+        $('proveedor').value = nombre;
+        ocultarSugerencias();
+        $('valor').focus();
+    }
+
+    /* ---------- Guardar, corregir, anular ---------- */
+    async function guardarGasto() {
+        if (ocupado) return;
+        const proveedor = normalizarNombre($('proveedor').value);
+        const valor = parseFloat($('valor').value);
+        const detalle = $('detalle').value.trim();
+        const fecha = $('fechaGasto').value || hoyISO();
+
+        if (!proveedor) return alert('Escribe a quién le pagaste.');
+        if (isNaN(valor) || valor <= 0) return alert('Ingresa un valor válido mayor a 0.');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || fecha > hoyISO()) return alert('Elige una fecha válida (no puede ser futura).');
+
+        const r = await enviarAccion({ accion: 'agregar', proveedor, valor, detalle, fecha, hora: horaActual() }, 'Guardando...');
+        if (r && r.resultado === 'ok') {
+            $('proveedor').value = '';
+            $('valor').value = '';
+            $('detalle').value = '';
+            $('fechaGasto').value = hoyISO();
+            mostrarAviso('Guardado: ' + proveedor + ' ' + formatearDinero(valor) + (fecha !== hoyISO() ? ' (' + fechaLarga(fecha) + ')' : ''));
+        }
+    }
+
+    function textoGasto(g) {
+        return g.proveedor + '\n' + formatearDinero(g.valor) + '\n' + fechaLarga(g.fecha) + (g.detalle ? '\n' + g.detalle : '');
+    }
+
+    async function anularGasto(fila) {
+        if (ocupado) return;
+        const g = gastos.find(x => x.fila === fila);
+        if (!g) return alert('No se encontró ese gasto.');
+        if (!confirm('¿Anular este gasto?\n\n' + textoGasto(g) + '\n\nDejará de contar en los totales.')) return;
+        const r = await enviarAccion({ accion: 'anular', fila: g.fila, proveedor: g.proveedor, valorActual: g.valor }, 'Anulando...');
+        if (r && r.resultado === 'ok') mostrarAviso('Gasto anulado');
+    }
+
+    async function corregirGasto(fila) {
+        if (ocupado) return;
+        const g = gastos.find(x => x.fila === fila);
+        if (!g) return alert('No se encontró ese gasto.');
+        const entrada = prompt('Corregir el valor de este gasto:\n\n' + textoGasto(g) + '\n\nEscribe el valor correcto:', g.valor);
+        if (entrada === null) return;
+        const nuevo = parseFloat(String(entrada).replace(/[^\d.]/g, ''));
+        if (isNaN(nuevo) || nuevo <= 0) return alert('Ingresa un valor válido mayor a 0.');
+        if (nuevo === g.valor) return alert('El valor es el mismo, no hay nada que corregir.');
+        if (!confirm('¿Confirmas el cambio?\n\n' + g.proveedor + '\nAntes: ' + formatearDinero(g.valor) + '\nAhora: ' + formatearDinero(nuevo))) return;
+        const r = await enviarAccion({ accion: 'corregir', fila: g.fila, proveedor: g.proveedor, valorActual: g.valor, nuevoValor: nuevo }, 'Corrigiendo...');
+        if (r && r.resultado === 'ok') mostrarAviso('Valor corregido');
+    }
+
+    async function hacerCopia() {
+        const r = await enviarAccion({ accion: 'copia' }, 'Haciendo copia de seguridad...');
+        if (r && r.resultado === 'ok') mostrarAviso('Copia guardada en tu Google Drive');
+    }
+
+    /* ---------- POR DÍA ---------- */
+    function cambiarModo(m) {
+        modoDias = m;
+        $('modoSemana').classList.toggle('activo', m === 'semana');
+        $('modoMes').classList.toggle('activo', m === 'mes');
+        renderDias();
+    }
+
+    function moverPeriodo(n) {
+        if (modoDias === 'semana') {
+            semanaLunes = sumarDias(semanaLunes, 7 * n);
+        } else {
+            const [y, m] = mesRef.split('-').map(Number);
+            const d = new Date(y, m - 1 + n, 1);
+            mesRef = d.getFullYear() + '-' + pad(d.getMonth() + 1);
+        }
+        renderDias();
+    }
+
+    function toggleDia(iso) {
+        if (diasAbiertos.has(iso)) diasAbiertos.delete(iso); else diasAbiertos.add(iso);
+        renderDias();
+    }
+
+    function filaDia(iso, hoy) {
+        const d = deISO(iso);
+        const lista = gastosDelDia(iso);
+        const total = lista.reduce((s, g) => s + g.valor, 0);
+        const vacio = lista.length === 0;
+        const abierto = diasAbiertos.has(iso) && !vacio;
+        const clases = 'dia' + (iso === hoy ? ' hoy' : '') + (iso > hoy ? ' futuro' : '');
+        return `
+            <div class="${clases}">
+                <button class="dia-cab" data-dia="${iso}" onclick="toggleDia(this.dataset.dia)" ${vacio ? 'disabled' : ''} aria-expanded="${abierto}">
+                    <span class="dia-num">${d.getDate()}<small>${DIAS_CORTO[d.getDay()]}</small></span>
+                    <span class="dia-nombre">${DIAS[d.getDay()]}<small>${d.getDate()} ${MESES_CORTO[d.getMonth()]} ${d.getFullYear()}${iso === hoy ? ' (hoy)' : ''}</small></span>
+                    <span class="dia-total ${vacio ? 'nada' : ''}">${vacio ? 'Sin gastos' : formatearDinero(total)}</span>
+                </button>
+                ${abierto ? `<div class="dia-detalle">${lista.map(g => htmlGasto(g, 'proveedor')).join('')}<div class="dia-suma"><span>Total del día</span><span class="dinero">${formatearDinero(total)}</span></div></div>` : ''}
+            </div>`;
+    }
+
+    function renderDias() {
+        const hoy = hoyISO();
+        if (!semanaLunes) semanaLunes = lunesDe(hoy);
+        if (!mesRef) mesRef = hoy.slice(0, 7);
+        let html = '';
+
+        if (modoDias === 'semana') {
+            const a = deISO(semanaLunes), b = deISO(sumarDias(semanaLunes, 6));
+            const rango = a.getMonth() === b.getMonth()
+                ? a.getDate() + ' – ' + b.getDate() + ' ' + MESES_CORTO[b.getMonth()]
+                : a.getDate() + ' ' + MESES_CORTO[a.getMonth()] + ' – ' + b.getDate() + ' ' + MESES_CORTO[b.getMonth()];
+            $('periodoTitulo').textContent = 'Semana del ' + rango;
+            $('periodoSub').textContent = String(b.getFullYear()) + (semanaLunes === lunesDe(hoy) ? ' (esta semana)' : '');
+            $('periodoEtiqueta').textContent = 'Total de la semana';
+            $('periodoTotal').textContent = formatearDinero(totalEntre(semanaLunes, sumarDias(semanaLunes, 6)));
+            $('btnSiguiente').disabled = semanaLunes >= lunesDe(hoy);
+            for (let i = 0; i < 7; i++) html += filaDia(sumarDias(semanaLunes, i), hoy);
+        } else {
+            const [y, m] = mesRef.split('-').map(Number);
+            $('periodoTitulo').textContent = mayuscula(MESES[m - 1]) + ' ' + y;
+            $('periodoSub').textContent = mesRef === hoy.slice(0, 7) ? '(este mes)' : '';
+            $('periodoEtiqueta').textContent = 'Total del mes';
+            $('periodoTotal').textContent = formatearDinero(totalEntre(mesRef + '-01', mesRef + '-31'));
+            $('btnSiguiente').disabled = mesRef >= hoy.slice(0, 7);
+            const dias = [...new Set(gastos.filter(g => g.fecha.slice(0, 7) === mesRef).map(g => g.fecha))].sort().reverse();
+            html = dias.length ? dias.map(d => filaDia(d, hoy)).join('') : '<div class="vacio">No hay gastos en este mes.</div>';
+        }
+        $('listaDias').innerHTML = html;
+    }
+
+    /* ---------- PROVEEDORES ---------- */
+    function abrirProveedor(clave) { provAbierto = clave; renderProveedores(); window.scrollTo(0, 0); }
+    function cerrarProveedor() { provAbierto = null; renderProveedores(); }
+
+    function renderProveedores() {
+        const provs = listaProveedores();
+        const listado = $('listadoProv'), carpeta = $('carpetaProv');
+        const actual = provAbierto ? provs.find(p => p.clave === provAbierto) : null;
+
+        if (actual) {
+            listado.style.display = 'none';
+            const hoy = hoyISO();
+            const mes = hoy.slice(0, 7);
+            const delMes = actual.pagos.filter(g => g.fecha.slice(0, 7) === mes).reduce((s, g) => s + g.valor, 0);
+            const ordenados = actual.pagos.slice().sort((a, b) => a.fecha === b.fecha ? b.fila - a.fila : (a.fecha < b.fecha ? 1 : -1));
+            carpeta.innerHTML = `
+                <div class="bloque">
+                    <button class="btn btn-suave" style="margin-top:0;" onclick="cerrarProveedor()">‹ Todos los proveedores</button>
+                    <div class="carpeta-titulo">${escapeHtml(actual.nombre)}</div>
+                    <div class="carpeta-resumen">
+                        <div>Total pagado<b class="dinero">${formatearDinero(actual.total)}</b></div>
+                        <div>Pagos<b>${actual.pagos.length}</b></div>
+                        <div>Este mes<b class="dinero">${formatearDinero(delMes)}</b></div>
+                    </div>
+                    <h2>Pagos (el más reciente primero)</h2>
+                    ${ordenados.map(g => htmlGasto(g, 'fecha')).join('')}
+                </div>`;
+            return;
+        }
+
+        provAbierto = null;
+        carpeta.innerHTML = '';
+        listado.style.display = 'block';
+        const filtro = $('buscadorProv').value.trim().toLowerCase();
+        const lista = provs.filter(p => p.nombre.toLowerCase().includes(filtro)).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+        $('listaProv').innerHTML = lista.length
+            ? lista.map(p => `
+                <button class="prov-item" data-clave="${escapeHtml(p.clave)}" onclick="abrirProveedor(this.dataset.clave)">
+                    <span><b>${escapeHtml(p.nombre)}</b><small>${p.pagos.length} ${p.pagos.length === 1 ? 'pago' : 'pagos'}</small></span>
+                    <span class="prov-total">${formatearDinero(p.total)}</span>
+                </button>`).join('')
+            : '<div class="vacio">' + (provs.length ? 'No se encontró ese proveedor.' : 'Aún no hay proveedores. Se crean solos cuando anotas un gasto.') + '</div>';
+    }
+
+    /* ---------- Inicio ---------- */
+    $('nombreTienda').textContent = NOMBRE_TIENDA;
+    $('tiendaPin').textContent = NOMBRE_TIENDA;
+</script>
+
+</body>
+</html>
